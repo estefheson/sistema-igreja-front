@@ -87,6 +87,12 @@ function isMemberRole(role) {
   return normalizedRole === 'MEMBER' || normalizedRole === 'ROLE_MEMBER'
 }
 
+function isLeaderRole(role) {
+  const normalizedRole = String(extractRoleName(role)).trim().toUpperCase()
+
+  return normalizedRole === 'LEADER' || normalizedRole === 'ROLE_LEADER'
+}
+
 function normalizeNumericId(value) {
   const normalizedId = Number(value)
   return Number.isFinite(normalizedId) && normalizedId > 0 ? normalizedId : null
@@ -124,10 +130,21 @@ function getStoredMenuPermissions() {
 
 function getDefaultMenuPermissionsForUser(user) {
   const normalizedRoles = normalizeRoles(user?.roles || user?.authorities)
-  const memberId = normalizeNumericId(user?.memberId || user?.member?.id)
 
-  if (normalizedRoles.some(isMemberRole) || memberId) {
-    return ['SERVICE_SCALES']
+  if (normalizedRoles.some(isLeaderRole)) {
+    return [
+      'DASHBOARD',
+      'MEMBERS',
+      'MINISTRIES',
+      'ROOM_RESERVATIONS',
+      'RESERVATIONS',
+      'SCHEDULE_NEEDS',
+      'SERVICE_SCALES',
+    ]
+  }
+
+  if (normalizedRoles.some(isMemberRole)) {
+    return ['SERVICE_SCALES', 'RESERVATIONS']
   }
 
   return []
@@ -143,6 +160,7 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     isAuthenticated: (state) => Boolean(state.token),
     isAdmin: (state) => normalizeRoles(state.user?.roles).some(isAdminRole),
+    hasLeaderRole: (state) => normalizeRoles(state.user?.roles).some(isLeaderRole),
     memberId: (state) => normalizeNumericId(state.user?.memberId || state.user?.member?.id),
     hasMemberRole: (state) => normalizeRoles(state.user?.roles).some(isMemberRole),
     hasLinkedMember() {
@@ -153,12 +171,11 @@ export const useAuthStore = defineStore('auth', {
         return getAllMenuPermissionKeys()
       }
 
-      return [
-        ...new Set([
-          ...state.menuPermissions,
-          ...getDefaultMenuPermissionsForUser(state.user),
-        ]),
-      ]
+      if (state.menuPermissionsLoaded) {
+        return state.menuPermissions
+      }
+
+      return getDefaultMenuPermissionsForUser(state.user)
     },
     defaultAuthorizedPath() {
       const effectivePermissions = new Set(this.effectiveMenuPermissions)
@@ -193,7 +210,7 @@ export const useAuthStore = defineStore('auth', {
     async fetchMyMenuPermissions() {
       try {
         const data = await getMyMenuPermissions()
-        this.setMenuPermissions(data)
+        this.setMenuPermissions(data?.allowedMenus ?? data)
         return this.menuPermissions
       } catch (error) {
         this.setMenuPermissions(getDefaultMenuPermissionsForUser(this.user))
@@ -230,9 +247,9 @@ export const useAuthStore = defineStore('auth', {
 
       localStorage.setItem(TOKEN_KEY, token)
       localStorage.setItem(USER_KEY, JSON.stringify(user))
-      this.setMenuPermissions(getDefaultMenuPermissionsForUser(user), { loaded: false })
-
-      await this.ensureMenuPermissionsLoaded()
+      this.setMenuPermissions(data?.menuPermissions || getDefaultMenuPermissionsForUser(user), {
+        loaded: true,
+      })
 
       return data
     },

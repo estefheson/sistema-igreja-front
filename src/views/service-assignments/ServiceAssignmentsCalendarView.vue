@@ -17,6 +17,11 @@ const selectedDate = ref('')
 const selectedAgendaItem = ref(null)
 
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab']
+const AGENDA_LOAD_ERROR_MESSAGES = {
+  403: 'Voc\u00ea n\u00e3o tem permiss\u00e3o para visualizar esta agenda.',
+  500:
+    'N\u00e3o foi poss\u00edvel carregar sua agenda ministerial. Tente novamente ou contate um administrador.',
+}
 
 let feedbackTimer
 
@@ -72,6 +77,15 @@ function formatTime(value) {
 
 function getErrorMessage(error, fallbackMessage) {
   return error?.response?.data?.message || error?.message || fallbackMessage
+}
+
+function getAgendaLoadErrorMessage(error) {
+  const status = Number(error?.response?.status)
+
+  return (
+    AGENDA_LOAD_ERROR_MESSAGES[status] ||
+    getErrorMessage(error, 'Nao foi possivel carregar a agenda ministerial do periodo.')
+  )
 }
 
 function setFeedback(type, text) {
@@ -421,10 +435,7 @@ async function fetchAgenda() {
     agendaItems.value = extractList(data).map(normalizeAgendaItem)
   } catch (error) {
     agendaItems.value = []
-    setFeedback(
-      'error',
-      getErrorMessage(error, 'Nao foi possivel carregar a agenda ministerial do periodo.'),
-    )
+    setFeedback('error', getAgendaLoadErrorMessage(error))
   } finally {
     isLoadingAgenda.value = false
   }
