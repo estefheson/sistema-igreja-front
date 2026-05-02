@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import CreateRoomReservationRulesModal from '@/components/reservations/CreateRoomReservationRulesModal.vue'
-import { getMinistries } from '@/api/ministries'
+import { getActiveMinistries, getMinistries } from '@/api/ministries'
 import { getRoomById } from '@/api/rooms'
 import { createReservation, getReservations } from '@/api/reservations'
 
@@ -11,7 +11,8 @@ const route = useRoute()
 
 const room = ref(null)
 const reservations = ref([])
-const ministries = ref([])
+const ministriesForUsage = ref([])
+const ministriesForDemand = ref([])
 const isLoadingRoom = ref(false)
 const isLoadingReservations = ref(false)
 const isLoadingMinistries = ref(false)
@@ -373,10 +374,32 @@ async function fetchMinistries() {
   isLoadingMinistries.value = true
 
   try {
-    const data = await getMinistries()
-    ministries.value = Array.isArray(data) ? data.map(normalizeMinistry).filter((item) => item.id) : []
+    const [usageResult, demandResult] = await Promise.allSettled([
+      getMinistries(),
+      getActiveMinistries(),
+    ])
+
+    ministriesForUsage.value =
+      usageResult.status === 'fulfilled' && Array.isArray(usageResult.value)
+        ? usageResult.value.map(normalizeMinistry).filter((item) => item.id)
+        : []
+    ministriesForDemand.value =
+      demandResult.status === 'fulfilled' && Array.isArray(demandResult.value)
+        ? demandResult.value.map(normalizeMinistry).filter((item) => item.id)
+        : []
+
+    if (usageResult.status === 'rejected' || demandResult.status === 'rejected') {
+      setFeedback(
+        'error',
+        getErrorMessage(
+          usageResult.reason || demandResult.reason,
+          'Nao foi possivel carregar os ministerios.',
+        ),
+      )
+    }
   } catch (error) {
-    ministries.value = []
+    ministriesForUsage.value = []
+    ministriesForDemand.value = []
     setFeedback('error', getErrorMessage(error, 'Nao foi possivel carregar os ministerios.'))
   } finally {
     isLoadingMinistries.value = false
@@ -614,7 +637,8 @@ onBeforeUnmount(() => {
       :room-id="roomId"
       :room-name="room?.name || ''"
       :selected-date="selectedDate"
-      :ministries="ministries"
+      :ministries-for-usage="ministriesForUsage"
+      :ministries-for-demand="ministriesForDemand"
       :reservation-rules="room?.reservationRules || null"
       @close="closeCreateReservationModal"
       @save="handleSaveReservation"

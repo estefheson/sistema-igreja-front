@@ -26,7 +26,11 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  ministries: {
+  ministriesForUsage: {
+    type: Array,
+    default: () => [],
+  },
+  ministriesForDemand: {
     type: Array,
     default: () => [],
   },
@@ -122,8 +126,11 @@ function formatDate(value) {
   return new Intl.DateTimeFormat('pt-BR').format(date)
 }
 
-const availableMinistries = computed(() =>
-  props.ministries.filter((ministry) => ministry?.active !== false),
+const ministriesForUsage = computed(() =>
+  props.ministriesForUsage.filter((ministry) => ministry?.active !== false),
+)
+const ministriesForDemand = computed(() =>
+  props.ministriesForDemand.filter((ministry) => ministry?.active !== false),
 )
 const selectedDateLabel = computed(() => formatDate(props.selectedDate))
 const normalizedReservationRules = computed(() => normalizeReservationRules(props.reservationRules))
@@ -395,7 +402,7 @@ watch(
             <select v-model="form.usingMinistryId" @change="validateUsingMinistry">
               <option value="">Selecione um ministério</option>
               <option
-                v-for="ministry in availableMinistries"
+                v-for="ministry in ministriesForUsage"
                 :key="`using-${ministry.id}`"
                 :value="String(ministry.id)"
               >
@@ -410,13 +417,13 @@ watch(
           <fieldset class="ministries-group field-full">
             <legend>Ministérios que geram demanda</legend>
 
-            <p v-if="!availableMinistries.length" class="support-text">
+            <p v-if="!ministriesForDemand.length" class="support-text">
               Nenhum ministério ativo disponível para vincular.
             </p>
 
             <div v-else class="checkbox-list">
               <label
-                v-for="ministry in availableMinistries"
+                v-for="ministry in ministriesForDemand"
                 :key="`schedule-${ministry.id}`"
                 class="checkbox-field"
               >

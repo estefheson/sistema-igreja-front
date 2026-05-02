@@ -5,6 +5,11 @@ export async function getMinistries() {
   return data
 }
 
+export async function getActiveMinistries() {
+  const { data } = await api.get('/api/ministries/active')
+  return data
+}
+
 export async function getMinistryById(id) {
   const { data } = await api.get(`/api/ministries/${id}`)
   return data

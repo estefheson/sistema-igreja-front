@@ -7,6 +7,18 @@ export async function getReservations(filters = {}) {
   return data
 }
 
+export async function getReservationCalendarSummary(filters = {}) {
+  const { data } = await api.get('/api/reservations/calendar-summary', {
+    params: filters,
+  })
+  return data
+}
+
+export async function getPendingReservations() {
+  const { data } = await api.get('/api/reservations/pending')
+  return data
+}
+
 export async function getReservationById(id) {
   const { data } = await api.get(`/api/reservations/${id}`)
   return data
